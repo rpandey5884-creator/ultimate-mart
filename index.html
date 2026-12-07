@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ultimate Mart – paas ki dukaan se ghar tak</title>
+<style>
+:root{--bg:#f5f6fb;--cd:#fff;--tx:#14162b;--mu:#6b6f8a;--pr:#4f46e5;--ac:#ff7a1a;--ok:#16a34a;--bd:#e4e6f2;--rd:#e11d48}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c0e1f;--cd:#171a33;--tx:#f1f2ff;--mu:#9a9fc4;--pr:#7c74ff;--bd:#272b52}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:22px;margin:6px 0}h1 b{color:var(--ac)}h3{margin:14px 0 8px}
+.mu{color:var(--mu);font-size:13px}.card{background:var(--cd);border:1px solid var(--bd);border-radius:16px;padding:13px;margin-bottom:10px}
+.hero{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-radius:18px;padding:18px;margin-bottom:12px}
+.call{display:block;text-align:center;background:var(--ok);color:#fff;text-decoration:none;font-weight:800;font-size:18px;padding:14px;border-radius:14px;margin-top:12px}
+input,textarea,select{width:100%;padding:11px;border-radius:11px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;margin-bottom:8px}
+textarea{min-height:90px}
+button{border:0;background:var(--pr);color:#fff;padding:11px 16px;border-radius:12px;font-weight:700;font:inherit;font-weight:700;cursor:pointer}
+button.g{background:var(--ok)}button.o{background:var(--ac)}button.r{background:var(--rd)}button.w{width:100%}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--bd);white-space:nowrap}
+.tag.ok{background:#16a34a22;color:var(--ok)}.tag.w{background:#ff7a1a22;color:var(--ac)}.tag.x{background:#e11d4822;color:var(--rd)}
+.foot{text-align:center;margin-top:24px}.foot a{color:var(--mu);margin:0 8px;font-size:13px}
+a{color:var(--pr)}.msg{color:var(--rd);font-size:13px;margin:4px 0}
+.toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#14162b;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
+</style>
+</head>
+<body><div id="app"></div>
+<script>
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var A={},T,PHONE='9129920339';
+try{A=JSON.parse(localStorage.getItem('a')||'{}')}catch(e){}
+var LAST=null;try{LAST=JSON.parse(localStorage.getItem('last')||'null')}catch(e){}
+var LBL={pending:['Dukaandar dhoondh rahe hain…','w'],accepted:['Dukaan ne accept kar liya ✓','ok'],picked:['Delivery boy saamaan lekar nikal gaya 🛵','ok'],delivered:['Deliver ho gaya 🎉','ok'],cancelled:['Cancel','x']};
+function tag(s){var l=LBL[s]||[s,''];return '<span class="tag '+l[1]+'">'+l[0]+'</span>'}
+function toast(t){var d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},2500)}
+function api(role,path,body){
+  var a=A[role]||{},hd={'Content-Type':'application/json','x-key':a.key||'','x-shop':a.id||''};
+  return fetch(path,{method:body?'POST':'GET',headers:hd,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Error');return j})});
+}
+function val(id){return $('#'+id).value}
+function poll(fn,ms){fn();T=setInterval(fn,ms||3000)}
+function ago(t){var m=Math.floor((Date.now()-t)/60000);return m<1?'abhi':m+' min pehle'}
+
+function login(role,title,withId,next){
+  $('#app').innerHTML='<h1>'+title+'</h1><div class="card">'+(withId?'<input id="li" placeholder="Dukaan ID (aapko admin ne diya)" inputmode="numeric">':'')+'<input id="lk" type="password" placeholder="'+(withId?'PIN':'Password')+'"><div class="msg" id="le"></div><button class="w" id="lb">Login</button></div><div class="foot"><a href="#/">← Home</a></div>';
+  $('#lb').onclick=function(){
+    A[role]={id:withId?val('li'):'',key:val('lk')};
+    api(role,{shop:'/api/shop/orders',delivery:'/api/delivery',admin:'/api/admin'}[role]).then(function(){localStorage.setItem('a',JSON.stringify(A));next()}).catch(function(e){delete A[role];$('#le').textContent=e.message});
+  };
+}
+function logout(role){delete A[role];localStorage.setItem('a',JSON.stringify(A));route()}
+
+/* ---------- Customer ---------- */
+function home(){
+  $('#app').innerHTML='<h1>Ultimate <b>Mart</b></h1><div class="hero"><b style="font-size:18px">Paas ki dukaan se, seedha ghar tak</b><div style="font-size:13px;margin-top:4px;opacity:.9">Aap order karo, jo dukaan pehle accept kare uske paas se hamara delivery boy saamaan laayega.</div><a class="call" href="tel:+91'+PHONE+'">📞 Call karke order karo: '+PHONE+'</a></div>'+
+  '<div id="trk"></div><div class="card"><h3 style="margin-top:0">Online order karo</h3><input id="n" placeholder="Aapka naam"><input id="p" type="tel" placeholder="Phone number" inputmode="numeric"><textarea id="a" placeholder="Poora pata (mohalla, landmark)"></textarea><textarea id="i" placeholder="Kya chahiye? Jaise: 1 kg chini, 2 packet doodh, 1 Maggi"></textarea><div class="msg" id="e"></div><button class="o w" id="go">Order bhejo</button></div>'+
+  '<div class="foot"><a href="#/dukaan">Dukaandar</a><a href="#/delivery">Delivery boy</a><a href="#/admin">Admin</a></div>';
+  $('#go').onclick=function(){
+    fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:val('n'),phone:val('p'),address:val('a'),items:val('i')})}).then(function(r){return r.json().then(function(j){
+      if(!r.ok){$('#e').textContent=j.error;return}
+      LAST={id:j.id,phone:val('p').replace(/\D/g,'')};try{localStorage.setItem('last',JSON.stringify(LAST))}catch(e){}
+      toast('Order #'+j.id+' bhej diya ✓');['n','p','a','i'].forEach(function(x){$('#'+x).value=''});track();
+    })});
+  };
+  track();T=setInterval(track,4000);
+}
+function track(){
+  if(!LAST||!$('#trk'))return;
+  fetch('/api/track?id='+LAST.id+'&phone='+LAST.phone).then(function(r){return r.json()}).then(function(j){
+    if(!j.status){$('#trk').innerHTML='';return}
+    $('#trk').innerHTML='<div class="card"><div class="row"><b>Aapka order #'+LAST.id+'</b>'+tag(j.status)+'</div>'+(j.shop?'<div class="mu" style="margin-top:6px">Dukaan: '+esc(j.shop)+'</div>':'')+'</div>';
+  }).catch(function(){});
+}
+
+/* ---------- Dukaandar ---------- */
+var prevP=0;
+function shopPage(){
+  if(!A.shop)return login('shop','Dukaan login',true,shopPage);
+  $('#app').innerHTML='<div class="row"><h1 id="sn">Dukaan</h1><button class="r" onclick="logout(\'shop\')">Logout</button></div><div id="tg"></div><div id="l"></div>';
+  poll(function(){
+    api('shop','/api/shop/orders').then(function(d){
+      $('#sn').textContent=d.name;
+      $('#tg').innerHTML='<div class="card row"><div><b>'+(d.open?'Aap Online hain':'Aap Offline hain')+'</b><div class="mu">Online hone par hi naye orders aayenge</div></div><button class="'+(d.open?'g':'')+'" id="tb">'+(d.open?'● Online':'○ Offline')+'</button></div>';
+      $('#tb').onclick=function(){api('shop','/api/shop/toggle',{}).then(shopPage)};
+      if(d.pending.length>prevP){try{var c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(function(){o.stop();c.close()},500)}catch(e){}}
+      prevP=d.pending.length;
+      var h='<h3>Naye orders ('+d.pending.length+')</h3>';
+      if(!d.pending.length)h+='<div class="card mu">Abhi koi naya order nahi.</div>';
+      d.pending.forEach(function(o){h+='<div class="card"><div class="row"><b>Order #'+o.id+'</b><span class="mu">'+ago(o.t0)+'</span></div><div style="margin:8px 0;white-space:pre-wrap">'+esc(o.items)+'</div><div class="mu">📍 '+esc(o.address)+'</div><button class="g w" style="margin-top:10px" onclick="acc('+o.id+')">Accept karo (pehle wale ko milega)</button></div>'});
+      h+='<h3>Mere orders</h3>';
+      d.mine.forEach(function(o){h+='<div class="card"><div class="row"><b>#'+o.id+' · '+esc(o.name)+'</b>'+tag(o.status)+'</div><div style="margin:6px 0;white-space:pre-wrap">'+esc(o.items)+'</div><div class="mu">'+esc(o.address)+' · '+esc(o.phone)+'</div></div>'});
+      $('#l').innerHTML=h;
+    }).catch(function(e){if(/PIN/.test(e.message))logout('shop')});
+  });
+}
+function acc(id){api('shop','/api/shop/accept',{id:id}).then(function(){toast('Order aapka! Delivery boy aayega.')}).catch(function(e){toast(e.message)}).then(function(){clearInterval(T);shopPage()})}
+
+/* ---------- Delivery boy ---------- */
+function deli(){
+  if(!A.delivery)return login('delivery','Delivery boy login',false,deli);
+  $('#app').innerHTML='<div class="row"><h1>Delivery</h1><button class="r" onclick="logout(\'delivery\')">Logout</button></div><div id="l"></div>';
+  poll(function(){api('delivery','/api/delivery').then(function(d){
+    var h='';if(!d.list.length)h='<div class="card mu">Abhi koi delivery nahi.</div>';
+    d.list.forEach(function(o){
+      h+='<div class="card"><div class="row"><b>Order #'+o.id+'</b>'+tag(o.status)+'</div>'+
+      '<div style="margin:8px 0"><b>1) Yahan se uthao:</b><br>'+esc(o.shop)+' · '+esc(o.shopAddress)+'<br><a href="tel:'+esc(o.shopPhone)+'">📞 '+esc(o.shopPhone)+'</a></div>'+
+      '<div style="white-space:pre-wrap" class="mu">'+esc(o.items)+'</div>'+
+      '<div style="margin:8px 0"><b>2) Yahan pahunchao:</b><br>'+esc(o.name)+' · '+esc(o.address)+'<br><a href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a></div>'+
+      (o.status==='accepted'?'<button class="o w" onclick="ds('+o.id+',\'picked\')">Saamaan le liya</button>':'<button class="g w" onclick="ds('+o.id+',\'delivered\')">Deliver ho gaya</button>')+'</div>';
+    });$('#l').innerHTML=h}).catch(function(){})});
+}
+function ds(id,s){api('delivery','/api/delivery/status',{id:id,status:s}).then(function(){clearInterval(T);deli()}).catch(function(e){toast(e.message)})}
+
+/* ---------- Admin ---------- */
+function adm(){
+  if(!A.admin)return login('admin','Admin login',false,adm);
+  $('#app').innerHTML='<div class="row"><h1>Admin</h1><button class="r" onclick="logout(\'admin\')">Logout</button></div>'+
+  '<div class="card"><b>Nayi dukaan add karo</b><div style="height:8px"></div><input id="sn" placeholder="Dukaan ka naam"><input id="sp" placeholder="Dukaan ka phone" type="tel"><input id="sa" placeholder="Dukaan ka pata"><input id="sk" placeholder="PIN (dukaandar ke login ke liye)"><div class="msg" id="se"></div><button class="w" id="sb">Add karo</button></div>'+
+  '<div class="card"><b>Call par aaya order daalo</b> <span class="mu">(9129920339 par call aaye to yahan likho)</span><div style="height:8px"></div><input id="cn" placeholder="Customer naam"><input id="cp" placeholder="Customer phone" type="tel"><input id="ca" placeholder="Pata"><textarea id="ci" placeholder="Kya chahiye?"></textarea><div class="msg" id="ce"></div><button class="o w" id="cb">Order bhejo dukaanon ko</button></div><div id="l"></div>';
+  $('#sb').onclick=function(){api('admin','/api/admin/shop',{name:val('sn'),phone:val('sp'),address:val('sa'),pin:val('sk')}).then(function(s){toast('Dukaan add hui. ID: '+s.id);['sn','sp','sa','sk'].forEach(function(x){$('#'+x).value=''});$('#se').textContent='';load()}).catch(function(e){$('#se').textContent=e.message})};
+  $('#cb').onclick=function(){api('admin','/api/admin/order',{name:val('cn'),phone:val('cp'),address:val('ca'),items:val('ci')}).then(function(j){toast('Order #'+j.id+' bhej diya');['cn','cp','ca','ci'].forEach(function(x){$('#'+x).value=''});$('#ce').textContent='';load()}).catch(function(e){$('#ce').textContent=e.message})};
+  function load(){api('admin','/api/admin').then(function(d){
+    var h='<h3>Dukaanein ('+d.shops.length+')</h3>';
+    d.shops.forEach(function(s){h+='<div class="card row"><div><b>'+esc(s.name)+'</b> '+(s.open?'<span class="tag ok">Online</span>':'<span class="tag">Offline</span>')+'<div class="mu">ID: '+s.id+' · PIN: '+esc(s.pin)+' · '+esc(s.phone)+'</div></div><button class="r" onclick="delShop('+s.id+')">Hatao</button></div>'});
+    h+='<h3>Orders</h3>';
+    d.orders.forEach(function(o){h+='<div class="card"><div class="row"><b>#'+o.id+' · '+esc(o.name)+' '+(o.source==='call'?'📞':'🌐')+'</b>'+tag(o.status)+'</div><div style="margin:6px 0;white-space:pre-wrap">'+esc(o.items)+'</div><div class="mu">'+esc(o.address)+' · '+esc(o.phone)+(o.shop?' · Dukaan: '+esc(o.shop):'')+(o.tAcc?' · '+Math.round((o.tAcc-o.t0)/1000)+' sec me accept':'')+'</div>'+((o.status==='pending'||o.status==='accepted')?'<button class="r" style="margin-top:8px" onclick="cancelO('+o.id+')">Cancel</button>':'')+'</div>'});
+    $('#l').innerHTML=h}).catch(function(){})}
+  load();T=setInterval(load,5000);
+}
+function delShop(id){if(confirm('Is dukaan ko hataana hai?'))api('admin','/api/admin/shop/delete',{id:id}).then(function(){clearInterval(T);adm()})}
+function cancelO(id){api('admin','/api/admin/cancel',{id:id}).then(function(){clearInterval(T);adm()})}
+
+function route(){clearInterval(T);var r=location.hash.slice(2);({'dukaan':shopPage,'delivery':deli,'admin':adm}[r]||home)()}
+addEventListener('hashchange',route);
+fetch('/api/info').then(function(r){return r.json()}).then(function(j){PHONE=j.phone}).catch(function(){}).then(route);
+</script>
+</body>
+</html>
